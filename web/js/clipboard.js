@@ -1,10 +1,32 @@
+function isModal(dialog) {
+  try { return dialog.matches(':modal'); } catch { return dialog.open; }
+}
+
 function clipboardHost() {
-  const modals = [...document.querySelectorAll('dialog[open]')].filter((d) => { try { return d.matches(':modal'); } catch { return true; } });
-  return modals.pop() || document.body;
+  const around = document.activeElement?.closest?.('dialog');
+  if (around && isModal(around)) return around;
+  return [...document.querySelectorAll('dialog[open]')].filter(isModal).pop() || document.body;
+}
+
+function saveSelection() {
+  const el = document.activeElement;
+  const field = el && typeof el.selectionStart === 'number' ? { el, start: el.selectionStart, end: el.selectionEnd } : null;
+  const sel = document.getSelection();
+  const ranges = sel ? Array.from({ length: sel.rangeCount }, (_, i) => sel.getRangeAt(i)) : [];
+  return { el, field, ranges };
+}
+
+function restoreSelection({ el, field, ranges }) {
+  el?.focus?.({ preventScroll: true });
+  if (field) { try { field.el.setSelectionRange(field.start, field.end); } catch {} return; }
+  const sel = document.getSelection();
+  if (!sel || !ranges.length) return;
+  sel.removeAllRanges();
+  ranges.forEach((r) => sel.addRange(r));
 }
 
 function copyWithSelection(text) {
-  const previous = document.activeElement;
+  const saved = saveSelection();
   const area = document.createElement('textarea');
   area.value = text;
   area.readOnly = true;
@@ -20,11 +42,12 @@ function copyWithSelection(text) {
     ok = false;
   }
   area.remove();
-  previous?.focus?.({ preventScroll: true });
+  restoreSelection(saved);
   return ok;
 }
 
 function copyByHand(text) {
+  document.querySelectorAll('dialog.clip-dialog[open]').forEach((d) => d.close());
   return new Promise((resolve) => {
     const dialog = document.createElement('dialog');
     dialog.className = 'clip-dialog';
