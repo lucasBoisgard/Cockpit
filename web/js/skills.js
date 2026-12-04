@@ -187,7 +187,7 @@ $('skills-tree').addEventListener('click', (e) => {
 });
 $('skills-detail').addEventListener('click', (e) => {
   const copy = e.target.closest('[data-skills-copy]');
-  if (copy) { copyText(copy.dataset.skillsCopy).then(() => toast('Chemin copié.')); return; }
+  if (copy) { copyText(copy.dataset.skillsCopy).then((ok) => toast(ok ? 'Chemin copié.' : 'Copie impossible.', ok ? '' : 'error')); return; }
   if (e.target.closest('[data-skills-reuse]')) {
     setSkillsMode('add');
     delete $('skills-name').dataset.touched;
@@ -210,6 +210,6 @@ $('skills-chat').addEventListener('click', (e) => {
   const use = e.target.closest('[data-skills-draft]');
   if (use) { useSkillDraft(skillsAssist.messages[Number(use.dataset.skillsDraft)].draft); return; }
   const code = e.target.closest('[data-copy-code]');
-  if (code) copyText(code.parentElement.querySelector('code').textContent).then(() => toast('Code copié.'));
+  if (code) copyText(code.parentElement.querySelector('code').textContent).then((ok) => toast(ok ? 'Code copié.' : 'Copie impossible.', ok ? '' : 'error'));
 });
 $('skills-assist-reset').addEventListener('click', () => { if (!skillsAssist.busy) { skillsAssist = { sessionId: null, messages: [], busy: false }; renderSkillsChat(); } });

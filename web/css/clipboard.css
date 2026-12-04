@@ -1,0 +1,6 @@
+.clip-hidden { position: fixed; top: 0; left: 0; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; pointer-events: none; }
+dialog.clip-dialog { width: min(640px, calc(100vw - 32px)); }
+.clip-body { display: flex; flex-direction: column; gap: 12px; padding: 18px; }
+.clip-body p { margin: 0; font-size: 13px; color: var(--muted); }
+.clip-body textarea { width: 100%; min-height: 160px; resize: vertical; font-family: ui-monospace, monospace; font-size: 12px; }
+.clip-actions { display: flex; justify-content: flex-end; }
