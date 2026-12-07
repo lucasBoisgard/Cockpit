@@ -72,6 +72,16 @@ test('a team pull request missing from the board is left alone: no write, no war
   assert.deepStrictEqual(await createClaimReview({ settings: SETTINGS, run: fakeGh({ user: 'carol' }).run })('12'), {});
 });
 
+test('a GitHub Enterprise pull request is claimed through its own host', async () => {
+  const calls = [];
+  const gh = fakeGh({ items: [{ id: 'I9', project: { id: 'P1' } }], prView: ok({ id: 'PR1', labels: [{ name: 'team' }], url: 'https://acme.ghe.com/acme/app/pull/12' }) });
+  const run = async (args) => { calls.push(args); return gh.run(args); };
+  assert.deepStrictEqual(await createClaimReview({ settings: SETTINGS, run })('https://acme.ghe.com/acme/app/pull/12'), {});
+  const api = calls.filter((a) => a[0] === 'api');
+  assert.ok(api.length >= 4);
+  assert.ok(api.every((a) => a.includes('--hostname') && a[a.indexOf('--hostname') + 1] === 'acme.ghe.com'));
+});
+
 test('a pull request already on the board is claimed and verified, never added', async () => {
   const gh = fakeGh({ items: [{ id: 'I9', project: { id: 'P1' } }] });
   assert.deepStrictEqual(await createClaimReview({ settings: SETTINGS, run: gh.run })('12'), {});

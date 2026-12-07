@@ -25,16 +25,18 @@ const CHECK = `query($item: ID!, $ownerField: String!, $statusField: String!) {
   } }
 }`;
 
+const hostOf = (url) => { try { return new URL(url).hostname || null; } catch { return null; } };
 
 // Built around an injectable `gh` runner so the flow can be tested without GitHub.
 function createClaimReview({ settings, run, available = true }) {
-  let me = null;
+  const logins = new Map();
+  const onHost = (host) => (host ? ['--hostname', host] : []);
 
-  async function graphql(query, vars) {
-    const args = ['api', 'graphql', '-f', `query=${query}`];
+  async function graphql(host, query, vars) {
+    const args = ['api', 'graphql', ...onHost(host), '-f', `query=${query}`];
     for (const [key, value] of Object.entries(vars)) args.push(typeof value === 'number' ? '-F' : '-f', `${key}=${value}`);
     const result = await run(args);
-    if (!result.ok) return { error: /INSUFFICIENT_SCOPES|required scopes/i.test(result.stderr) ? 'gh n’a pas le scope project (gh auth refresh -s project)' : result.stderr.trim().split('\n').pop().slice(0, 160) };
+    if (!result.ok) return { error: /INSUFFICIENT_SCOPES|required scopes/i.test(result.stderr) ? `gh n’a pas le scope project (gh auth refresh -s project${host ? ` --hostname ${host}` : ''})` : result.stderr.trim().split('\n').pop().slice(0, 160) };
     try {
       const body = JSON.parse(result.stdout);
       if (body.errors?.length) return { error: String(body.errors[0].message).slice(0, 160) };
@@ -44,24 +46,26 @@ function createClaimReview({ settings, run, available = true }) {
     }
   }
 
-  async function login() {
-    if (me) return me;
-    const result = await run(['api', 'user', '--jq', '.login']);
-    me = result.ok ? result.stdout.trim() || null : null;
+  async function login(host) {
+    if (logins.has(host)) return logins.get(host);
+    const result = await run(['api', 'user', ...onHost(host), '--jq', '.login']);
+    const me = result.ok ? result.stdout.trim() || null : null;
+    if (me) logins.set(host, me);
     return me;
   }
 
   async function claim(prRef) {
     const fail = (error) => ({ warning: `Projet de review non mis à jour : ${error}` });
-    const user = await login();
-    if (!user) return fail('gh n’est pas connecté à GitHub (gh auth status)');
-    const view = await run(['pr', 'view', String(prRef).replace(/^#/, ''), '--json', 'id,labels']);
+    const view = await run(['pr', 'view', String(prRef).replace(/^#/, ''), '--json', 'id,labels,url']);
     if (!view.ok) return fail(`PR introuvable (${view.stderr.trim().split('\n').pop().slice(0, 120)})`);
     const pr = JSON.parse(view.stdout);
     if (!pr.id) return fail('PR introuvable');
+    const host = hostOf(pr.url);
+    const user = await login(host);
+    if (!user) return fail(`gh n’est pas connecté à ${host || 'GitHub'} (gh auth status)`);
     if (!hasLabel(pr.labels, settings.label)) return {};
     const prId = pr.id;
-    const read = await graphql(READ, { org: settings.org, number: settings.number, pr: prId });
+    const read = await graphql(host, READ, { org: settings.org, number: settings.number, pr: prId });
     if (read.error) return fail(read.error);
     const project = read.data.organization?.projectV2;
     if (!project) return fail(`projet ${settings.org}/${settings.number} introuvable`);
@@ -70,9 +74,9 @@ function createClaimReview({ settings, run, available = true }) {
     if (!itemId) return {};
     const plan = planClaim(project.fields?.nodes, user, settings);
     if (plan.error) return fail(plan.error);
-    const set = await graphql(SET, { project: project.id, item: itemId, owner: plan.ownerFieldId, ownerOption: plan.ownerOptionId, status: plan.statusFieldId, statusOption: plan.statusOptionId });
+    const set = await graphql(host, SET, { project: project.id, item: itemId, owner: plan.ownerFieldId, ownerOption: plan.ownerOptionId, status: plan.statusFieldId, statusOption: plan.statusOptionId });
     if (set.error) return fail(set.error);
-    const check = await graphql(CHECK, { item: itemId, ownerField: settings.ownerField, statusField: settings.statusField });
+    const check = await graphql(host, CHECK, { item: itemId, ownerField: settings.ownerField, statusField: settings.statusField });
     if (check.error) return fail(`écriture non vérifiée (${check.error})`);
     const { owner, status } = check.data.node || {};
     if (owner?.name?.toLowerCase() !== user.toLowerCase() || status?.name?.toLowerCase() !== settings.inReview.toLowerCase()) return fail('la vérification après écriture ne correspond pas');
