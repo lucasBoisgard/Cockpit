@@ -6,7 +6,7 @@ const { run, git, tmux, sleep } = require('../io/exec');
 const { claudeLockAlive } = require('../io/proc');
 const { loadStore, saveStore, readSession, writeSessionOverride, sessionsIn } = require('../io/store');
 const { claimReview } = require('./review-claim');
-const { paneOf, validName, validPrRef, tmuxSessionName, reviewSystemPrompt, codexReviewPrompt, reviewPrompt } = require('../core/sessions');
+const { paneOf, validName, validPrRef, normalizePrRef, tmuxSessionName, reviewSystemPrompt, codexReviewPrompt, reviewPrompt } = require('../core/sessions');
 const { usageWorktree } = require('../core/usage');
 const { invalidateSnapshot } = require('../cache');
 const { listWorktrees, worktreeName, isMainCheckout, livePanes, hasTranscript } = require('./worktrees');
@@ -85,8 +85,8 @@ async function startSession({ worktree, prompt, kind, pr, parent, provider, mode
   const name = String(worktree || '').trim();
   if (!validName(name)) return { error: 'Nom de worktree invalide (lettres, chiffres, . _ -).' };
   if (provider === 'codex') {
-    const prRef = kind === 'review' ? String(pr || '').trim() : null;
-    if (kind === 'review' && !validPrRef(prRef)) return { error: 'PR invalide : un lien GitHub de pull request ou un numéro.' };
+    const prRef = kind === 'review' ? normalizePrRef(pr) : null;
+    if (kind === 'review' && !validPrRef(prRef)) return { error: 'PR invalide : un lien de pull request (GitHub ou GitHub Enterprise) ou un numéro.' };
     if (kind === 'review' && mode === 'plan') return { error: 'La review GPT doit pouvoir écrire son rapport : choisis un mode autre que Plan.' };
     const found = (await listWorktrees()).find((wt) => worktreeName(wt.path) === name);
     const started = await startCodexSession({ name, existing: found, prompt, model, effort, mode, parent, pr: prRef });
@@ -95,8 +95,8 @@ async function startSession({ worktree, prompt, kind, pr, parent, provider, mode
   const chosen = model || effort || mode ? providerCore.validateSettings('claude', { model, effort, mode }) : {};
   if (chosen.error) return chosen;
   const review = kind === 'review';
-  const prRef = String(pr || '').trim();
-  if (review && !validPrRef(prRef)) return { error: 'PR invalide : un lien GitHub de pull request ou un numéro.' };
+  const prRef = normalizePrRef(pr);
+  if (review && !validPrRef(prRef)) return { error: 'PR invalide : un lien de pull request (GitHub ou GitHub Enterprise) ou un numéro.' };
   const existing = (await listWorktrees()).find((wt) => worktreeName(wt.path) === name);
   const args = existing ? [] : ['--worktree', name];
   if (review) {

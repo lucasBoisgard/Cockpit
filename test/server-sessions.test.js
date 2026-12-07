@@ -1,6 +1,6 @@
 const test = require('node:test');
 const assert = require('node:assert');
-const { STALE_MS, withClaudeStatus, effectiveStatus, turnStatus, sessionOverlap, primarySession, paneOf, ownerOf, shouldQueue, sessionEvent, validName, validPrRef, tmuxSessionName, reviewPrompt, codexReviewPrompt } = require('../server/core/sessions');
+const { STALE_MS, withClaudeStatus, effectiveStatus, turnStatus, sessionOverlap, primarySession, paneOf, ownerOf, shouldQueue, sessionEvent, validName, validPrRef, normalizePrRef, tmuxSessionName, reviewPrompt, codexReviewPrompt } = require('../server/core/sessions');
 
 test('Codex review instructions name local skill files and the report destination', () => {
   const prompt = codexReviewPrompt(['/repo/skills/review-context/SKILL.md', '/cockpit/skills/review-report/SKILL.md'], '/reports/review-2.report.json');
@@ -75,7 +75,13 @@ test('validName, validPrRef and tmuxSessionName', () => {
   assert.ok(validPrRef('#12'));
   assert.ok(validPrRef('12'));
   assert.ok(validPrRef('https://github.com/acme/app/pull/12/files'));
+  assert.ok(validPrRef('https://acme.ghe.com/acme/app/pull/12'));
+  assert.strictEqual(normalizePrRef(' https://acme.ghe.com/acme/app/pull/12#discussion_r1 '), 'https://acme.ghe.com/acme/app/pull/12');
+  assert.strictEqual(normalizePrRef('https://github.com/acme/app/pull/12/files?w=1'), 'https://github.com/acme/app/pull/12/files');
+  assert.strictEqual(normalizePrRef('#12'), '#12');
   assert.ok(!validPrRef('https://evil.example/acme/app/pull/12'));
+  assert.ok(!validPrRef('https://ghe.com.evil.example/acme/app/pull/12'));
+  assert.ok(!validPrRef('https://acme.ghe.com/acme/app/pull/12 ; rm -rf'));
   assert.ok(!validPrRef('12; rm -rf'));
   assert.strictEqual(tmuxSessionName('wt', 36 ** 4 + 35), 'cw-wt-000z');
 });

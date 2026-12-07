@@ -81,7 +81,8 @@ function validName(name) {
   return /^[A-Za-z0-9][A-Za-z0-9._-]{0,60}$/.test(name);
 }
 
-const validPrRef = (ref) => /^(https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/pull\/\d+(\/[\w./-]*)?|#?\d+)$/.test(ref);
+const validPrRef = (ref) => /^(https:\/\/(github\.com|[\w-]+\.ghe\.com)\/[\w.-]+\/[\w.-]+\/pull\/\d+(\/[\w./-]*)?|#?\d+)$/.test(ref);
+const normalizePrRef = (ref) => String(ref || '').trim().replace(/^(https:\/\/[^?#\s]+)[?#][^\s]*$/, '$1');
 
 const tmuxSessionName = (name, now) => `cw-${name.replace(/[.:]/g, '_')}-${now.toString(36).slice(-4)}`;
 
@@ -109,4 +110,4 @@ function codexReviewPrompt(skills, reportFile) {
   ].join('\n');
 }
 
-module.exports = { STALE_MS, withClaudeStatus, effectiveStatus, turnStatus, primarySession, sessionOverlap, paneOf, ownerOf, shouldQueue, sessionEvent, delegatedDoneText, validName, validPrRef, tmuxSessionName, reviewSystemPrompt, codexReviewPrompt, reviewPrompt };
+module.exports = { STALE_MS, withClaudeStatus, effectiveStatus, turnStatus, primarySession, sessionOverlap, paneOf, ownerOf, shouldQueue, sessionEvent, delegatedDoneText, validName, validPrRef, normalizePrRef, tmuxSessionName, reviewSystemPrompt, codexReviewPrompt, reviewPrompt };
